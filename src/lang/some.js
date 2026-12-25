@@ -1,11 +1,53 @@
-// L022-some: `some x, y`: declared locals and their scope. Its row is in DESIGN.md "Leaves". The seed's stub:
-// everything it registers throws this leaf's not-implemented RegoError; the leaf's pull request replaces it whole.
+// L022-some: `some x, y`: declared locals and their scope.
 
-import { notImplemented } from '../core/errors.js';
 import { defineNode, defineSyntax } from '../core/registry.js';
+import { Var } from '../core/value.js';
 
-const LEAF = 'L022-some';
-const stub = () => notImplemented(LEAF);
+// Parse `some x, y` literal
+function parseSome(p, token) {
+  const vars = [];
+  
+  // Read variable names
+  while (true) {
+    const next = p.peek();
+    if (next.type !== 'ident') {
+      break;
+    }
+    
+    const name = p.next().value;
+    vars.push({
+      kind: 'Var',
+      text: name,
+      name
+    });
+    
+    if (!p.accept(',')) {
+      break;
+    }
+  }
+  
+  // Check for `in` - if present, hand over to some-in (L024)
+  if (p.at('in')) {
+    // This will be handled by L024-some-in, but we need to create the node
+    // For now, just create a Some node with the vars
+    // The some-in syntax will handle the rest
+  }
+  
+  return {
+    kind: 'Some',
+    text: token.text,
+    vars,
+    negated: false,
+    with: []
+  };
+}
 
-defineSyntax('literal', 'some', stub);
-defineNode('Some', stub);
+// Evaluate Some node: declares variables (no binding)
+function evaluateSome(node, env) {
+  // `some` just declares variables, it doesn't bind them
+  // Return the env unchanged
+  return [env];
+}
+
+defineSyntax('literal', 'some', parseSome);
+defineNode('Some', evaluateSome);

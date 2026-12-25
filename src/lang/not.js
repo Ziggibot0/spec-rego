@@ -1,11 +1,50 @@
-// L021-not: Negation: `not expr`, undefined as true. Its row is in DESIGN.md "Leaves". The seed's stub: everything it
-// registers throws this leaf's not-implemented RegoError; the leaf's pull request replaces it whole.
+// L021-not: Negation: `not expr`, undefined as true.
 
-import { notImplemented } from '../core/errors.js';
 import { defineNode, defineSyntax } from '../core/registry.js';
+import { evalBody } from '../core/eval.js';
 
-const LEAF = 'L021-not';
-const stub = () => notImplemented(LEAF);
+// Parse `not expr` literal
+function parseNot(p, token) {
+  const literal = {
+    kind: 'Expr',
+    text: token.text,
+    negated: true,
+    with: [],
+    term: p.parseTerm()
+  };
+  
+  // Parse optional `with` modifiers
+  while (p.accept('with')) {
+    const target = p.parseRef();
+    p.expect('as');
+    const value = p.parseTerm();
+    literal.with.push({ target, value });
+  }
+  
+  return literal;
+}
 
-defineSyntax('literal', 'not', stub);
-defineNode('Not', stub);
+// Evaluate Not node: returns envs when body is undefined
+function evaluateNot(node, env) {
+  // Evaluate the body
+  const bodyEnvs = evalBody(node.body, env);
+  
+  // Collect all envs where the body holds
+  const holdingEnvs = [];
+  for (const [value, newEnv] of bodyEnvs) {
+    if (value !== false && value !== undefined) {
+      holdingEnvs.push(newEnv);
+    }
+  }
+  
+  // If any env holds, negation fails (no results)
+  if (holdingEnvs.length > 0) {
+    return [];
+  }
+  
+  // Otherwise, negation succeeds with the original env
+  return [env];
+}
+
+defineSyntax('literal', 'not', parseNot);
+defineNode('Not', evaluateNot);
